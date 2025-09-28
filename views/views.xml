@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <data>
+      <record id="planning_role_view_form" model="ir.ui.view">
+          <field name="inherit_id" ref="planning.planning_role_view_form"/>
+          <field name="name">sm.planning.role.form.inherit</field>
+          <field name="model">planning.role</field>
+          <field name="arch" type="xml">
+              <field name="name" position="after">
+                  <field name="description" />
+              </field>
+          </field>
+      </record>
+
+    <!-- explicit list view definition -->
+      <record id="sm_planning_slot_form_inherit" model="ir.ui.view">
+        <field name="name">sm.planning.slot.form.inherit</field>
+        <field name="inherit_id" ref="planning.planning_view_form"/>
+        <field name="priority" eval="1"/>
+        <field name="model">planning.slot</field>
+        <field name="arch" type="xml">
+                <field name="role_id" position="after">
+                    <field name="site_id" placeholder="e.g. Apple,Hermes etc." context="{'default_is_site': True}"/>
+                </field>
+        </field>
+</record>
+
+      <record id="sm_swis_report_wizard" model="ir.ui.view">
+        <field name="name">sm.swis.report.wizerd</field>
+        <field name="priority" eval="1"/>
+        <field name="model">sm.swis.report</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                        <button name="print_report_1" string="Print Report" type="object" />
+                    </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="report_for" widget="radio" options="{'horizontal': true}"/>
+                            <field name="report_type" widget="radio" options="{'horizontal': true}"/>
+                            <field name="resource_ids" widget="many2many_tags" placeholder="Select Resource, If no selection , all resource is selected"/>
+                            <field name="site_ids" widget="many2many_tags" placeholder="Select Sites, If no selection , all Sites is selected"/>
+                        </group>
+                        <group>
+                            <field name="year" />
+                            <field name="month" />
+                            <field name="from_date" readonly="1" />
+                            <field name="to_date" readonly="1" />
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+</record>
+
+      <record id="action_open_sm_swis_report" model="ir.actions.act_window">
+            <field name="name">Planning Analysis</field>
+            <field name="res_model">sm.swis.report</field>
+            <field name="view_mode">form</field>
+            <field name="target">new</field>
+            <field name="help" type="html">
+                <p class="o_view_nocontent_smiling_face">
+                    No data found!
+                </p><p>
+                    Use this menu to have an overview of your Planning.
+                </p>
+            </field>
+        </record>
+
+    <menuitem
+        id="sm_planning_menu_report"
+        name="Planning Report"
+        action="action_open_sm_swis_report"
+        sequence="10" parent="planning.planning_menu_reporting"
+        groups="planning.group_planning_user"/>
+
+  </data>
+</odoo>

@@ -1,0 +1,522 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="paperformat_swis_reort" model="report.paperformat">
+        <field name="name">Custom Paperformat for the swis report</field>
+        <field name="default" eval="False"/>
+        <field name="disable_shrinking" eval="False"/>
+        <field name="format">A4</field>
+        <field name="page_height">0</field>
+        <field name="page_width">0</field>
+        <field name="orientation">Landscape</field>
+        <field name="margin_top">0</field>
+        <field name="margin_bottom">0</field>
+        <field name="margin_left">0</field>
+        <field name="margin_right">0</field>
+        <field name="dpi">96</field>
+    </record>
+
+    <template id="resource_planning_sm">
+        <table class="table table-striped table-sm">
+                <thead class="table-light">
+                    <tr>
+                        <t t-if="report_for==1">
+                            <th class="align-middle" name="employee_header" style="width:20%; background-color: #CDCDCD;">Date</th>
+                            <th>Employee</th>
+                        </t>
+                        <t t-else="">
+                            <th class="align-middle" name="role_header" style="width:40%;">Date</th>
+                            <th>Location</th>
+                        </t>
+                        <th class="align-middle" style="width:10%;">Start</th>
+                        <th class="align-middle" style="width:10%;">Stop</th>
+                        <th class="align-middle" style="width:10%;">Working Hour</th>
+                        <th class="align-middle" style="width:20%;">Note</th>
+                    </tr>
+                </thead>
+        <t t-foreach="slots_dated" t-as="slot_date">
+            <tbody>
+                <t t-set="total_time_date" t-value="0"/>
+                <t t-foreach="slots_dated[slot_date]" t-as="slot">
+                    <t t-set="total_time_date" t-value="total_time_date+slot.allocated_hours"/>
+
+                    <tr>
+                        <td><t t-esc="slot_date.strftime('%d-%m-%Y')" /></td>
+                        <t t-if="report_for==1">
+                            <td name="role_record" class="align-middle"><t t-if="slot.role_id" t-esc="slot.resource_id.name" /></td>
+                        </t>
+                        <t t-else="">
+                            <td name="role_record" class="align-middle"><t t-if="slot.role_id" t-esc="slot.role_id.name" /></td>
+                        </t>
+                        <td class="align-middle">
+                            <t t-esc="context_timestamp(slot.start_datetime).strftime('%H:%M')"/>
+                        </td>
+                        <td class="align-middle">
+                           <t t-esc="context_timestamp(slot.end_datetime).strftime('%H:%M')"/>
+                        </td>
+                        <td class="align-middle">
+                            <t t-if="slot.allocated_hours" t-out="slot.allocated_hours" t-options="{'widget': 'float_time'}"/>
+                        </td>
+                        <td class="align-middle"><t t-if="slot.name" t-esc="slot.name" /></td>
+                    </tr>
+                </t>
+                <tr>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td>Total Time</td>
+                    <td><t t-esc='total_time_date' t-options="{'widget': 'float_time'}"/></td>
+                    <td></td>
+                </tr>
+                <t t-set="total_time_resource" t-value="total_time_resource+total_time_date"/>
+
+                <t t-if="slot_date_index==(len(slots_dated)-1)">
+                    <tr style="background-color: #CDCDCD;">
+                        <td colspan="4" style="background-color: #CDCDCD;">Total Time</td>
+                        <td><t t-esc='total_time_resource' t-options="{'widget': 'float_time'}"/></td>
+                        <td></td>
+                    </tr>
+                </t>
+            </tbody>
+        </t>
+        </table>
+
+        <p style="page-break-before: always;"></p>
+    </template>
+
+    <template id="sm_slot_report_by_resource">
+        <t t-set="report_for" t-value="0"/>
+        <t t-call="web.html_container">
+            <t t-call="web.external_layout">
+                <t t-set="grouped_slots" t-value="docs._group_slots_by_resource()" />
+                <div class="page">
+                    <h1>Planning</h1>
+
+                    <t t-foreach="grouped_slots" t-as="resource">
+                        <t t-set="total_time_resource" t-value="0"/>
+
+                        <h4>
+                            <t t-esc="resource.name" t-if="resource" />
+                            <t t-else="">Open Shifts</t>
+                        </h4>
+                        <t t-set="slots" t-value="grouped_slots[resource]" />
+                        <t t-set="slots_dated" t-value="docs._group_slots_by_date(slots)" />
+
+                        <t t-call="sm_planning_17.resource_planning_sm" />
+                    </t>
+
+                </div>
+            </t>
+        </t>
+    </template>
+
+    <template id="sm_slot_report_by_role">
+        <t t-call="web.html_container">
+            <t t-set="report_for" t-value="1"/>
+            <t t-call="web.external_layout">
+                <t t-set="grouped_slots" t-value="docs._group_slots_by_role()" />
+                <div class="page">
+                    <h1>Planning</h1>
+
+                    <t t-foreach="grouped_slots" t-as="resource">
+                        <t t-set="total_time_resource" t-value="0"/>
+
+                        <h4>
+                            <t t-esc=" resource.name" t-if="resource" />
+                            <t t-else="">Open Shifts</t>
+                        </h4>
+                        <t t-set="slots" t-value="grouped_slots[resource]" />
+                        <t t-set="slots_dated" t-value="docs._group_slots_by_date(slots)" />
+
+                        <t t-call="sm_planning_17.resource_planning_sm" />
+                    </t>
+
+                </div>
+            </t>
+        </t>
+    </template>
+
+    <!-- Report Actions -->
+    <record id="report_planning_slot_by_resource" model="ir.actions.report">
+        <field name="name">Planning by Resource</field>
+        <field name="model">planning.slot</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">sm_planning_17.sm_slot_report_by_resource</field>
+        <field name="print_report_name">'Planning'</field>
+        <field name="binding_model_id" ref="planning.model_planning_slot"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <record id="report_planning_slot_by_role" model="ir.actions.report">
+        <field name="name">Planning by Role</field>
+        <field name="model">planning.slot</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">sm_planning_17.sm_slot_report_by_role</field>
+        <field name="print_report_name">'Planning'</field>
+        <field name="binding_model_id" ref="planning.model_planning_slot"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <record id="sm_planning_partner_report_wizerd" model="ir.actions.report">
+        <field name="name">Print Swis Report wizerd</field>
+        <field name="model">sm.swis.report</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">sm_planning_17.sm_swis_report</field>
+        <field name="paperformat_id" ref="sm_planning_17.paperformat_swis_reort"/>
+        <field name="binding_model_id" ref="sm_planning_17.model_sm_swis_report"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <!-- Remove the problematic inherited templates that are causing the XPath errors -->
+    <!--
+    <template id="resource_planning" inherit_id="planning.resource_planning">
+        ... removed problematic XPath ...
+    </template>
+
+    <template id="slot_report" inherit_id="planning.slot_report">
+        ... removed problematic XPath ...
+    </template>
+    -->
+
+    <!-- Swiss Report Templates -->
+    <template id="sm_swis_report_person_2">
+        <t t-foreach="data1['personal']" t-as="person">
+            <div class="page">
+                <div class="container" style="padding:5px;">
+                    <div class="row" id="report_heading">
+                        <div class="col-12" style="text-align:center;">
+                            <t t-set="date" t-value="year +'-'+ month+'-'+'1'"/>
+                            <div class="row" id="header_person_name">
+                                <span t-esc="person.name"/>
+                            </div>
+                            <div class="row" id="header_planning">
+                                <span t-esc="'Planning '+person.name + ' Per Sites for '+datetime.datetime.strptime(year+'-'+month,'%Y-%m').strftime('%B - %Y')"/>
+                            </div>
+                        </div>
+                    </div>
+                    <t t-foreach="data1['personal'][person]['site']" t-as="site">
+                        <div class="table">
+                            <div class="table-header" id="heading" style="width:100%;font-size: 12px;">
+                                <div style="width:10%;">
+                                    <span>Worker</span>
+                                </div>
+                                <div style="width:10%;">
+                                    <span>Location</span>
+                                </div>
+                                <div style="width:10%;">
+                                    <span>Date</span>
+                                </div>
+                                <div style="width:10%;">
+                                    <span>Start</span>
+                                </div>
+                                <div style="width:10%;">
+                                    <span>End</span>
+                                </div>
+                                <div style="width:10%;">
+                                    <span>Working Hour</span>
+                                </div>
+                            </div>
+                            <div class="table-body">
+                                <t t-set="slots" t-value="data1['personal'][person]['site'][site]"/>
+                                <t t-foreach="slots" t-as="slot">
+                                    <div class="table-row">
+                                        <t t-if="slot_index==0">
+                                            <div style="width:10%;font-size: 10px;">
+                                                <t t-esc="person.name"/>
+                                            </div>
+                                            <div style="width:10%;font-size: 10px;">
+                                                <t t-esc="site.name"/>
+                                            </div>
+                                        </t>
+                                        <t t-else="">
+                                            <div></div>
+                                            <div></div>
+                                        </t>
+                                        <div style="width:10%;font-size: 10px;">
+                                            <t t-esc="slot.start_datetime.strftime('%Y-%m-%d')"/>
+                                        </div>
+                                        <div style="width:10%;font-size: 10px;">
+                                            <t t-esc="slot.start_datetime.strftime('%H:%M')"/>
+                                        </div>
+                                        <div style="width:10%;font-size: 10px;">
+                                            <t t-esc="slot.end_datetime.strftime('%H:%M')"/>
+                                        </div>
+                                        <div style="width:10%;font-size: 10px;">
+                                            <t t-esc="slot.allocated_hours"/>
+                                        </div>
+                                        <t t-if="hours">
+                                            <t t-set="hours" t-value="hours+slot.allocated_hours"/>
+                                        </t>
+                                        <t t-else="">
+                                            <t t-set="hours" t-value="slot.allocated_hours"/>
+                                        </t>
+                                    </div>
+                                    <t t-if="slot_index==(len(slots)-1)">
+                                        <div class="table-row">
+                                            <div></div>
+                                            <div></div>
+                                            <div></div>
+                                            <div></div>
+                                            <div style="width:10%;font-size: 10px;">Total</div>
+                                            <div style="width:10%;font-size: 10px;">
+                                                <t t-esc="hours"/>
+                                            </div>
+                                        </div>
+                                    </t>
+                                </t>
+                            </div>
+                        </div>
+                    </t>
+                    <div class="row border">
+                        <div class="col-2">
+                            Legend:
+                        </div>
+                    </div>
+                    <t t-foreach="roles" t-as="role">
+                        <div class="row">
+                            <t t-esc="role.name"></t>
+                            <t t-esc="role.description"></t>
+                        </div>
+                    </t>
+                </div>
+            </div>
+        </t>
+    </template>
+
+    <template id="sm_swis_report_person">
+        <t t-foreach="data['persons']" t-as="person">
+            <div class="page">
+                <div class="container" style="padding:5px;">
+                    <div class="row" id="report_heading">
+                        <div class="col-12" style="text-align:center;">
+                            <t t-set="date" t-value="year +'-'+ month+'-'+'1'"/>
+                            <div class="row" id="header_person_name">
+                                <span t-esc="person.name"/>
+                            </div>
+                            <div class="row" id="header_planning">
+                                <span t-esc="'Planning '+person.name + ' Per Sites for '+datetime.datetime.strptime(year+'-'+month,'%Y-%m').strftime('%B - %Y')"/>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="table">
+                        <div class="table-header" id="heading" style="width:100%;font-size: 12px;">
+                            <div style="width:10%;">
+                                <span t-esc="datetime.datetime.strptime(year+'-'+month,'%Y-%m').strftime('%B \n %Y')"/>
+                            </div>
+                            <t t-foreach="range(days_in_month)" t-as="day">
+                                <div style="width:2.8%;">
+                                    <t t-set="date" t-value="year +'-'+ month+'-'+str(day+1)"/>
+                                    <span t-esc="datetime.datetime.strptime(date, '%Y-%m-%d').strftime('%a')[0]"/>
+                                    <br/>
+                                    <span t-esc="day+1"/>
+                                </div>
+                            </t>
+                        </div>
+                        <div class="table-body">
+                            <t t-foreach="data['persons'][person]" t-as="site">
+                                <div class="table-row">
+                                    <div style="width:10%;font-size: 10px;">
+                                        <t t-esc="site.name"/>
+                                    </div>
+                                    <t t-foreach="range(1, days_in_month+1)" t-as="day">
+                                        <div style="width:2.9%;">
+                                            <t t-if="day in data['persons'][person][site]">
+                                                <span t-esc="get_sm_format(data['persons'][person][site][day][0]).splitlines()"
+                                                      style="font-size: 10px;"/>
+                                            </t>
+                                        </div>
+                                    </t>
+                                </div>
+                            </t>
+                        </div>
+                        <div class="table-row" style="width:100%;background-color: Gainsboro;font-size: 11px;">
+                            <div style="width:10%;">Total :</div>
+                            <t t-foreach="range(days_in_month)" t-as="day">
+                                <div style="width:2.8%;">
+                                    <t t-if="day+1 in data['totals']">
+                                        <span t-esc="data['totals'][day+1]"
+                                              t-options="{'widget': 'float_time'}"/>
+                                    </t>
+                                </div>
+                            </t>
+                        </div>
+                    </div>
+                    <div class="row border">
+                        <div class="col-2">
+                            Legend:
+                        </div>
+                    </div>
+                    <t t-foreach="roles" t-as="role">
+                        <div class="row">
+                            <t t-esc="role.name"></t>
+                            <t t-esc="role.description"></t>
+                        </div>
+                    </t>
+                </div>
+            </div>
+        </t>
+    </template>
+
+    <template id="sm_swis_report_site">
+        <t t-foreach="data['sites']" t-as="site_data">
+            <div class="page">
+                <div class="container" style="padding:5px;page-break-before:always;">
+                    <div class="row" id="report_heading">
+                        <div class="col-12" style="text-align:center;">
+                            <t t-set="date" t-value="year +'-'+ month+'-'+'1'"/>
+                            <span t-esc="'Site Planning by Sites and by Activities for ' +datetime.datetime.strptime(date,'%Y-%m-%d').strftime('%B - %Y')"/>
+                            <br/>
+                            <span t-esc="'Site : '"/>
+                            <span t-esc="site_data.name"/>
+                            <t t-if="site_data.street">
+                                <span t-esc="site_data.street "/>
+                            </t>
+                            <t t-if="site_data.street2">
+                                <span t-esc="site_data.street2 "/>
+                            </t>
+                            <br/>
+                            <span t-esc="'Please note that this schedule is subject to change.'"/>
+                        </div>
+                    </div>
+                    <div class="table">
+                        <div class="table-header" id="heading" style="width:100%;font-size: 12px;">
+                            <div style="width:10%;">name</div>
+                            <t t-foreach="range(days_in_month)" t-as="day">
+                                <div style="width:2.8%;">
+                                    <t t-set="date" t-value="year +'-'+ month+'-'+str(day+1)"/>
+                                    <span t-esc="datetime.datetime.strptime(date, '%Y-%m-%d').strftime('%a')[0]"/>
+                                    <br/>
+                                    <span t-esc="day+1"/>
+                                </div>
+                            </t>
+                        </div>
+                        <div class="table-body">
+                            <t t-foreach="data['persons']" t-as="person">
+                                <t t-foreach="data['persons'][person]" t-as="site">
+                                    <t t-if="site==site_data">
+                                        <div class="table-row">
+                                            <div style="width:10%;font-size: 10px;">
+                                                <t t-esc="person.name"/>
+                                            </div>
+                                            <t t-foreach="range(1, days_in_month+1)" t-as="day">
+                                                <div style="width:2.9%;">
+                                                    <t t-if="day in data['persons'][person][site]">
+                                                        <span t-esc="get_sm_format(data['persons'][person][site][day][0]).splitlines()"
+                                                              style="font-size: 10px;"/>
+                                                    </t>
+                                                </div>
+                                            </t>
+                                        </div>
+                                    </t>
+                                </t>
+                            </t>
+                        </div>
+                        <div class="table-row" style="width:100%;background-color: Gainsboro;font-size: 11px;">
+                            <div style="width:10%;">Total :</div>
+                            <t t-foreach="range(days_in_month)" t-as="day">
+                                <div style="width:2.8%;">
+                                    <t t-if="day+1 in data['totals']">
+                                        <span t-esc="data['totals'][day+1]"
+                                              t-options="{'widget': 'float_time'}"/>
+                                    </t>
+                                </div>
+                            </t>
+                        </div>
+                    </div>
+                    <div class="row border">
+                        <div class="col-2">
+                            Legend:
+                        </div>
+                    </div>
+                    <t t-foreach="roles" t-as="role">
+                        <div class="row">
+                            <t t-esc="role.name"></t>
+                            <t t-esc="role.description"></t>
+                        </div>
+                    </t>
+                </div>
+            </div>
+        </t>
+    </template>
+
+    <template id="sm_swis_report">
+        <t t-call="web.html_container">
+            <t t-foreach="docids" t-as="doc">
+                <t t-call="web.internal_layout">
+                    <style>
+                        .table {
+                        display: table;
+                        }
+
+                        .table-header {
+                        display: table-header-group;
+                        font-weight: bold;
+                        background-color: Gainsboro;
+                        break-inside: avoid;
+                        }
+                        .table-footer {
+                        display: table-footer-group;
+                        font-weight: bold;
+                        background-color: red;
+                        break-inside: avoid;
+                        }
+                        .table-body {
+                        display: table-row-group;
+                        }
+
+                        .table-row {
+                        display: table-row;
+                        break-inside: avoid;
+                        }
+
+                        .table-header div,
+                        .table-row div {
+                        display: table-cell;
+                        text-align: center;
+                        border: thin solid LightGray;
+                        padding: 0 0 0 0;
+                        margin: 0 0 0 0;
+                        line-height: 9px;
+                        }
+                    </style>
+                    <t t-if="doc.report_for=='person'">
+                        <t t-if="doc.report_type=='report_1'">
+                            <t t-call="sm_planning_17.sm_swis_report_person"/>
+                        </t>
+                        <t t-else="">
+                            <t t-call="sm_planning_17.sm_swis_report_person_2"/>
+                        </t>
+                    </t>
+                    <t t-if="doc.report_for=='site'">
+                        <t t-call="sm_planning_17.sm_swis_report_site"/>
+                    </t>
+                </t>
+            </t>
+        </t>
+    </template>
+
+    <template id="sm_planning_slot">
+        <t t-call="web.basic_layout">
+            <t t-foreach="docs" t-as="doc">
+                <div class="page">
+                    <div class="container" style="padding:5px;">
+                        <div class="row" style="width:100%;">
+                            <div class="col" style="width:20%;  padding-left:10px;">
+                                <!-- <t t-esc="doc.resource_id.name"/> -->
+                            </div>
+                            <div class="col" style="width:20%;  padding-left:10px;">
+                                <t t-esc="doc.site_id.name"/>
+                            </div>
+                            <div class="col" style="width:10%;  padding-left:10px;">
+                                <t t-esc="doc.start_datetime.strftime('%H:%M')"/>
+                                <br/>
+                                <t t-esc="doc.end_datetime.strftime('%H:%M')"/>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </t>
+        </t>
+    </template>
+
+</odoo>
